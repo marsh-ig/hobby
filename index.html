@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GATE 2027 AE — Mission Control & Attendance Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            cockpit: {
+              950: '#070b14',
+              900: '#0c1220',
+              850: '#11192c',
+              800: '#172238',
+              700: '#233252',
+            }
+          }
+        }
+      }
+    };
+  </script>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen telemetry-grid antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation & Telemetry Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-cockpit-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+            <i data-lucide="radar" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">GATE 2027 AE · Mission Control</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">VI Sem · Batch 2024–28</span>
+            </div>
+            <p class="text-xs text-slate-400">Daily Schedule, Attendance Radar &amp; IIT Madras AE Syllabus Tracker</p>
+          </div>
+        </div>
+
+        <!-- Countdown & Config -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-sky-500/25">
+            <div class="hidden sm:block text-right">
+              <div id="headerLiveDate" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">--</div>
+              <div id="headerLiveClock" class="font-mono text-xs sm:text-sm font-bold text-emerald-300">--:--:--</div>
+            </div>
+            <div class="hidden sm:block h-7 w-px bg-slate-800"></div>
+            <div class="text-right">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">T-Minus GATE AE</div>
+              <div id="headerCountdown" class="font-mono text-xs sm:text-sm font-bold text-sky-400">--d --h --m</div>
+            </div>
+            <div class="hidden md:block h-7 w-px bg-slate-800"></div>
+            <div class="hidden md:block">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Exam Date</div>
+              <div id="headerTargetDate" class="font-mono text-xs font-semibold text-slate-200">Sun, 14 Feb 2027</div>
+            </div>
+          </div>
+
+          <button id="headerSyncBtn" type="button" title="Cloud Sync Status (tap to sync)" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-mono font-semibold text-slate-400 transition">
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span id="headerSyncLabel">Local</span>
+          </button>
+
+          <button id="openSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i>
+            <span class="hidden sm:inline">Electives &amp; Setup</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Tab Bar -->
+      <nav class="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Primary sections">
+        <button type="button" data-tab="daily" class="tab-btn shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+          <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+          Daily Mission
+        </button>
+        <button type="button" data-tab="attendance" class="tab-btn shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          Attendance Radar
+        </button>
+        <button type="button" data-tab="syllabus" class="tab-btn shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+          GATE AE Syllabus
+        </button>
+        <button type="button" data-tab="calendar" class="tab-btn shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          Semester Calendar
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Top KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Overall Attendance</span>
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiAttendancePct" class="font-mono text-2xl font-bold text-white">--%</span>
+          <span id="kpiAttendanceNote" class="text-[11px] text-slate-400 truncate">No logs yet</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Safe-Zone Courses</span>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiSafeCourses" class="font-mono text-2xl font-bold text-white">0 / 0</span>
+          <span id="kpiThresholdLabel" class="text-[11px] text-slate-400">Target ≥ 75%</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>GATE AE Syllabus</span>
+          <i data-lucide="rocket" class="w-4 h-4 text-indigo-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiSyllabusPct" class="font-mono text-2xl font-bold text-white">0%</span>
+          <span id="kpiSyllabusCount" class="text-[11px] text-slate-400">0 / 0 milestones</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Selected Day Study</span>
+          <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpiDayStudy" class="font-mono text-2xl font-bold text-white">0 / 0</span>
+          <span id="kpiDayStudyHrs" class="text-[11px] text-slate-400">0.0h planned</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: DAILY MISSION -->
+    <section id="view-daily" class="tab-view space-y-5">
+      <!-- Date Navigator & Context Banner -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="prevDayBtn" type="button" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" aria-label="Previous day">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <input id="datePickerInput" type="date" min="2026-11-16" max="2027-03-31" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-mono font-semibold text-white focus:outline-none focus:border-sky-400" />
+          <button id="nextDayBtn" type="button" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" aria-label="Next day">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+          <button id="jumpTodayBtn" type="button" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-semibold text-sky-300 transition">
+            Today
+          </button>
+        </div>
+
+        <!-- Quick Milestone Jumps -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-slate-400 mr-1">Jump:</span>
+          <button type="button" data-jump="2026-12-19" class="jump-chip px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[11px] font-medium text-slate-300 border border-slate-700/80 transition">Dec 19 (Sat=Wed)</button>
+          <button type="button" data-jump="2027-01-11" class="jump-chip px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-[11px] font-medium text-indigo-300 border border-indigo-500/30 transition">Jan 11 Winter Sprint</button>
+          <button type="button" data-jump="2027-02-01" class="jump-chip px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-[11px] font-medium text-amber-300 border border-amber-500/30 transition">Feb 1 Mid-Terms</button>
+          <button type="button" data-jump="2027-02-14" class="jump-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[11px] font-medium text-rose-300 border border-rose-500/30 transition">Feb 14 GATE AE</button>
+        </div>
+      </div>
+
+      <!-- Day Summary Header + Main 2-Column Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left 8 Cols: Merged Hourly Timeline -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="dayMetaBanner" class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-white">Integrated Flight Plan (College + GATE AE)</h2>
+                <p class="text-xs text-slate-400">Mark attendance directly on college blocks &amp; check off GATE AE deep-work blocks.</p>
+              </div>
+              <div id="dailyQuickActions" class="flex items-center gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+            <div id="dailyTimelineList" class="space-y-2.5">
+              <!-- Timeline cards rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 Cols: Focus Timer + Day Strategy + Active Electives -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- Focus Timer -->
+          <div class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="timer" class="w-4 h-4 text-sky-400"></i>
+                <h3 class="text-sm font-bold text-white">GATE Focus Timer</h3>
+              </div>
+              <span id="timerStatusBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">READY</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 mb-4">
+              <button type="button" data-timer-mins="25" class="timer-preset px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">25m Drill</button>
+              <button type="button" data-timer-mins="50" class="timer-preset px-2 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 border border-sky-500/40 text-sky-200 transition">50m Deep</button>
+              <button type="button" data-timer-mins="180" class="timer-preset px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">180m CBT</button>
+            </div>
+
+            <div class="text-center py-4 rounded-xl bg-cockpit-950/90 border border-slate-800 mb-4">
+              <div id="timerDisplay" class="font-mono text-4xl font-bold tracking-wider text-sky-300">50:00</div>
+              <div id="timerModeLabel" class="text-[11px] text-slate-400 mt-1">Deep Concept / PYQ Session</div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="timerToggleBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                <span>Start Session</span>
+              </button>
+              <button id="timerResetBtn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Day Strategy & Synergy Card -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+              <h3 class="text-sm font-bold text-white">Today's GATE AE Strategy</h3>
+            </div>
+            <div id="dayStrategyBox" class="text-xs text-slate-300 leading-relaxed space-y-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Active Configuration Snapshot -->
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Active VI Sem Loadout</h3>
+              <button type="button" id="quickConfigLink" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300">Change</button>
+            </div>
+            <div id="activeLoadoutSummary" class="space-y-1.5 text-xs text-slate-300">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ATTENDANCE RADAR -->
+    <section id="view-attendance" class="tab-view hidden space-y-5">
+      <!-- Sync / Baseline Banner -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-sky-500/25">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <i data-lucide="database-zap" class="w-4 h-4 text-sky-400"></i>
+            <h2 class="text-sm sm:text-base font-bold text-white">Attendance Radar (All 90 Class Days · Nov 16 – Mar 30)</h2>
+          </div>
+          <p class="text-xs text-slate-400">
+            Includes every Saturday timetable override (<span class="text-slate-200">Nov 21, Dec 5, Dec 19, Jan 9, Jan 30, Feb 6, Feb 20, Mar 6, Mar 20</span>). Sync CD 1–19 (Nov 16 – Dec 8) or edit per-course portal offsets below.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="markPastPresentBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+            <i data-lucide="check-check" class="w-4 h-4"></i>
+            Mark CD 1–19 All Present
+          </button>
+          <button id="openBaselineModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+            <i data-lucide="edit-3" class="w-4 h-4 text-sky-400"></i>
+            Manual Portal Sync
+          </button>
+        </div>
+      </div>
+
+      <!-- GATE Exam & Revised Calendar Info -->
+      <div class="rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
+        <i data-lucide="calendar-check" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+        <div class="text-xs text-emerald-100/90 leading-relaxed">
+          <span class="font-bold text-emerald-300">GATE AE Confirmed on Sunday, Feb 14, 2027:</span>
+          Zero college class conflict on exam day! Revised calendar (Dec 10 circular) applied: <span class="font-semibold">Thai Poosam</span> moved to <span class="font-mono">Fri, Jan 22</span> (winter break continues), <span class="font-semibold">Mid-Terms</span> shifted to <span class="font-mono">Mon, Feb 1</span>, and <span class="font-semibold">Anokha (Feb 4–6)</span> postponed.
+        </div>
+      </div>
+
+      <!-- Chart + Course Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white">Course Attendance vs Threshold</h3>
+            <span id="chartThresholdBadge" class="text-[11px] font-mono text-sky-300">Min: 75%</span>
+          </div>
+          <div class="relative h-80">
+            <canvas id="attendanceChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 overflow-hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white">Safe Bunk Budget &amp; Recovery Calculator</h3>
+            <span class="text-[11px] text-slate-400">1 slot = 1 attendance hour</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 pr-3">Course</th>
+                  <th class="py-2.5 px-2 text-right">Logged</th>
+                  <th class="py-2.5 px-2 text-right">Current %</th>
+                  <th class="py-2.5 px-2 text-right">Sem Hrs</th>
+                  <th class="py-2.5 pl-2 text-right">Safe Bunks / Recovery</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTableBody" class="divide-y divide-slate-800/70">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GATE AE SYLLABUS & SPRINT ROADMAP -->
+    <section id="view-syllabus" class="tab-view hidden space-y-5">
+      <!-- 4-Phase Sprint Roadmap + Readiness Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">GATE 2027 AE Sprint Roadmap</h2>
+              <p class="text-xs text-slate-400">Aligned with your VI Sem calendar &amp; 17-day Winter Break (Jan 10–26).</p>
+            </div>
+            <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">IIT Madras · 100 Marks</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="rounded-xl p-3.5 bg-sky-500/10 border border-sky-500/30">
+              <div class="flex items-center justify-between text-[11px] font-mono text-sky-300 mb-1">
+                <span>PHASE 1 · ACTIVE</span>
+                <span>Dec 9 – Jan 9</span>
+              </div>
+              <div class="text-xs font-bold text-white">Core Mastery + College Synergy</div>
+              <p class="text-[11px] text-slate-300 mt-1">Leverage Tue midday &amp; Fri afternoon gaps for Aerodynamics, Flight Mechanics &amp; Structures. Daily 30m General Aptitude + Engg Math.</p>
+            </div>
+
+            <div class="rounded-xl p-3.5 bg-indigo-500/10 border border-indigo-500/30">
+              <div class="flex items-center justify-between text-[11px] font-mono text-indigo-300 mb-1">
+                <span>PHASE 2 · GOLDMINE</span>
+                <span>Jan 10 – Jan 26</span>
+              </div>
+              <div class="text-xs font-bold text-white">17-Day Winter Break Marathon</div>
+              <p class="text-[11px] text-slate-300 mt-1">Zero college classes! 8–10 hrs/day: finish Propulsion &amp; Space Dynamics, solve 15-yr PYQs (2011–2026), and take 6+ timed CBT mocks (9:30 AM / 2:30 PM).</p>
+            </div>
+
+            <div class="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30">
+              <div class="flex items-center justify-between text-[11px] font-mono text-amber-300 mb-1">
+                <span>PHASE 3 · BALANCE</span>
+                <span>Feb 1 – Feb 8</span>
+              </div>
+              <div class="text-xs font-bold text-white">Mid-Terms + Formula Lock-In</div>
+              <p class="text-[11px] text-slate-300 mt-1">Regular classes resume Jan 27; VI Sem Mid-Terms begin Mon, Feb 1 (revised circular). Shift GATE prep to error-log review, NAT accuracy drills, and short formula flashcards.</p>
+            </div>
+
+            <div class="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/30">
+              <div class="flex items-center justify-between text-[11px] font-mono text-emerald-300 mb-1">
+                <span>PHASE 4 · LAUNCH</span>
+                <span>Feb 9 – Feb 14</span>
+              </div>
+              <div class="text-xs font-bold text-white">GATE 2027 AE Taper &amp; Exam Day (Feb 14)</div>
+              <p class="text-[11px] text-slate-300 mt-1">Calm 6-day taper leading into Sun, Feb 14 GATE AE (City Allotment Jan 4; Results Mar 19). Zero college class clash, then pivot cleanly to End-Sems (Mar 31).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-white">Section Readiness (%)</h3>
+            <span class="text-[11px] text-slate-400">Core ≥90% · Special ≤10%</span>
+          </div>
+          <div class="relative h-64 flex-1">
+            <canvas id="syllabusChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Syllabus Filter Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="syllabusFilterBar" class="flex flex-wrap items-center gap-1.5">
+          <!-- Filter pills rendered by JS -->
+        </div>
+        <div class="text-xs text-slate-400">
+          Click <span class="text-sky-300 font-semibold">Concept</span>, <span class="text-indigo-300 font-semibold">PYQs</span>, or <span class="text-emerald-300 font-semibold">Rev</span> to track mastery.
+        </div>
+      </div>
+
+      <!-- Syllabus Topic List -->
+      <div id="syllabusSectionsContainer" class="space-y-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 4: SEMESTER CALENDAR -->
+    <section id="view-calendar" class="tab-view hidden space-y-5">
+      <div class="glass-panel rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">AY 2026–2027 Even Semester Calendar (III Yr)</h2>
+            <p class="text-xs text-slate-400">Click any date to open its Daily Mission &amp; log attendance.</p>
+          </div>
+          <div id="calendarMonthTabs" class="flex flex-wrap items-center gap-1.5">
+            <!-- Month buttons rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 mb-4 pb-3 border-b border-slate-800">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Class Day (CD#)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Sat Timetable Override</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>Winter Break (GATE Sprint)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>GATE 2027 Exam Window</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>Holiday</span>
+        </div>
+
+        <!-- Calendar Grid -->
+        <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+          <!-- Days rendered by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-lg rounded-2xl p-5 sm:p-6 border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-sky-400"></i>
+          <h3 class="text-base font-bold text-white">Electives, Labs &amp; GATE Setup</h3>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" aria-label="Close settings">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div>
+          <label for="settingPE2" class="block font-semibold text-slate-300 mb-1.5">Professional Elective II (Tue S7, Wed S2, Fri S3)</label>
+          <select id="settingPE2" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400">
+            <option value="23AEE343">23AEE343 · Air Breathing Engines — Dr. G. Chankya Pratap (W403) [GATE Propulsion]</option>
+            <option value="23AEE341">23AEE341 · Turbulent Flows — Dr. Anand Raj (W401) [GATE Aerodynamics]</option>
+            <option value="23AEE342">23AEE342 · Composite Materials &amp; Mechanics — Dr. S. Bhowmik (W301) [GATE Structures]</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="settingPE3" class="block font-semibold text-slate-300 mb-1.5">Professional Elective III (Mon S6, Wed S6, Thu S2)</label>
+          <select id="settingPE3" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400">
+            <option value="23AEE352">23AEE352 · Rocket &amp; Spacecraft Propulsion — Dr. Anand Raj (W301) [GATE Propulsion]</option>
+            <option value="23AEE354">23AEE354 · Computational Methods for Engineers — Dr. Krishna Kumar (W403) [GATE Math]</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="settingLabMode" class="block font-semibold text-slate-300 mb-1.5">Afternoon Lab Batch (@ Propulsion / Low-speed Aero, Slots 8–10)</label>
+          <select id="settingLabMode" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400">
+            <option value="mon_prop_thu_aero">Batch A: Mon = Propulsion Lab (23AEE384) · Thu = Low-speed Aero Lab (23AEE385)</option>
+            <option value="mon_aero_thu_prop">Batch B: Mon = Low-speed Aero Lab (23AEE385) · Thu = Propulsion Lab (23AEE384)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="settingGateDate" class="block font-semibold text-slate-300 mb-1.5">Target GATE 2027 Date</label>
+            <select id="settingGateDate" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400">
+              <option value="2027-02-14">Sun, Feb 14, 2027 (Confirmed GATE AE)</option>
+              <option value="2027-02-06">Sat, Feb 6, 2027 (Week 1)</option>
+              <option value="2027-02-07">Sun, Feb 7, 2027 (Week 1)</option>
+              <option value="2027-02-13">Sat, Feb 13, 2027 (Week 2)</option>
+              <option value="2027-02-20">Sat, Feb 20, 2027 (Week 3)</option>
+              <option value="2027-02-21">Sun, Feb 21, 2027 (Week 3)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="settingMinAtt" class="block font-semibold text-slate-300 mb-1.5">Min Attendance Target: <span id="settingMinAttVal" class="font-mono text-sky-400">75%</span></label>
+            <input id="settingMinAtt" type="range" min="70" max="85" step="1" value="75" class="w-full accent-sky-400 mt-2" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="settingCloudUrl" class="font-semibold text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-400"></i>
+              Mobile ↔ PC Cloud Sync (Google Apps Script URL)
+            </label>
+            <span id="modalSyncStatus" class="font-mono text-[10px] text-slate-400">Local only</span>
+          </div>
+          <input id="settingCloudUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono text-[11px] focus:outline-none focus:border-sky-400" />
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="cloudPullBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 font-semibold transition">Pull from Cloud</button>
+            <button id="cloudPushBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-300 font-semibold transition">Push to Cloud</button>
+            <button id="copyAppsScriptBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">Copy Apps Script</button>
+          </div>
+          <p class="text-[10px] text-slate-400">Auto-syncs on every change when URL is set.</p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 space-y-2.5">
+          <div class="text-[11px] font-semibold text-slate-300">Export App Code (for GitHub Pages / Netlify) &amp; Data Backup</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="downloadHtmlBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold transition">Download index.html</button>
+              <button id="copyHtmlBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">Copy HTML</button>
+              <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">Export JSON</button>
+              <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold cursor-pointer transition">
+                Import JSON
+                <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+            <button id="resetAllDataBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 font-semibold transition">Reset All Logs</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Portal Attendance Offset Modal -->
+  <div id="baselineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-xl rounded-2xl p-5 sm:p-6 border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Manual Portal Attendance Offset</h3>
+          <p class="text-xs text-slate-400">Add prior attended / conducted hours (e.g., from AUMS) before daily logging.</p>
+        </div>
+        <button id="closeBaselineBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" aria-label="Close baseline modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="baselineFieldsList" class="space-y-2.5 text-xs">
+        <!-- Populated by JS -->
+      </div>
+      <div class="flex justify-between items-center pt-3 border-t border-slate-800">
+        <button id="clearBaselineBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">Clear Offsets</button>
+        <button id="saveBaselineBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">Save Offsets</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Extra Class Modal -->
+  <div id="extraClassModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-slate-700 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i>
+          <h3 class="text-sm font-bold text-white">Add Extra Class</h3>
+        </div>
+        <button id="closeExtraClassBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" aria-label="Close extra class modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="extraCourseSelect" class="block font-semibold text-slate-300 mb-1">Course</label>
+          <select id="extraCourseSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400"></select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="extraStartTime" class="block font-semibold text-slate-300 mb-1">Start</label>
+            <input id="extraStartTime" type="time" value="10:45" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+          <div>
+            <label for="extraEndTime" class="block font-semibold text-slate-300 mb-1">End</label>
+            <input id="extraEndTime" type="time" value="11:35" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+          <div>
+            <label for="extraHours" class="block font-semibold text-slate-300 mb-1">Periods</label>
+            <select id="extraHours" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono">
+              <option value="1">1 hr</option>
+              <option value="2">2 hrs</option>
+              <option value="3">3 hrs</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="extraNote" class="block font-semibold text-slate-300 mb-1">Note (optional)</label>
+          <input id="extraNote" type="text" placeholder="e.g. Makeup lecture / Extra tutorial" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="cancelExtraClassBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition">Cancel</button>
+        <button id="saveExtraClassBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">Add to Day</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Other Work Modal -->
+  <div id="otherWorkModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-slate-700 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="briefcase" class="w-4 h-4 text-fuchsia-400"></i>
+          <h3 class="text-sm font-bold text-white">Add Other Work / Task</h3>
+        </div>
+        <button id="closeOtherWorkBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition" aria-label="Close other work modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="workTitleInput" class="block font-semibold text-slate-300 mb-1">What are you working on?</label>
+          <input id="workTitleInput" type="text" placeholder="e.g. Lab record, Project CAD, Assignment, Errand" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-fuchsia-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="workStartTime" class="block font-semibold text-slate-300 mb-1">Start</label>
+            <input id="workStartTime" type="time" value="18:15" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+          <div>
+            <label for="workEndTime" class="block font-semibold text-slate-300 mb-1">End</label>
+            <input id="workEndTime" type="time" value="19:45" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label for="workNoteInput" class="block font-semibold text-slate-300 mb-1">Details (optional)</label>
+          <input id="workNoteInput" type="text" placeholder="Any quick note or deliverable" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-fuchsia-400" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="cancelOtherWorkBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition">Cancel</button>
+        <button id="saveOtherWorkBtn" type="button" class="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-bold transition">Add Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-500/40 shadow-xl text-xs font-semibold text-sky-200 flex items-center gap-2">
+      <i data-lucide="info" class="w-4 h-4 text-sky-400"></i>
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

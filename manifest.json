@@ -1,0 +1,17 @@
+{
+  "name": "GATE 2027 AE — Mission Control",
+  "short_name": "GATE AE",
+  "description": "Night-owl daily schedule, VI Sem attendance radar, and IIT Madras GATE 2027 AE syllabus tracker.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
